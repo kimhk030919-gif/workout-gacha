@@ -48,6 +48,17 @@
   .it small { display:block; }
   .top { text-align:left; font-size:.85rem; line-height:1.7; }
   .top i { color:var(--dim); font-style:normal; }
+  .tabs { display:flex; gap:6px; margin-bottom:10px; }
+  .tb { flex:1; padding:8px 4px; font-size:.85rem; background:#fff; border:3px solid #000; box-shadow:none; }
+  .tb.on { background:var(--y); }
+  .sum { margin:6px 0; font-size:.9rem; }
+  .bar { display:flex; align-items:center; gap:6px; margin:4px 0; font-size:.75rem; }
+  .bar span { width:88px; flex:none; }
+  .bar i { flex:1; height:12px; background:var(--inner); border:2px solid #000; }
+  .bar b { display:block; height:100%; background:#8a93a3; }
+  .bar b.R { background:#4cc9f0; } .bar b.SR { background:#c77dff; } .bar b.SSR { background:#ffd23f; }
+  .bar em { width:30px; font-style:normal; text-align:right; flex:none; }
+  .rec { font-size:.8rem; margin:3px 0; }
 </style>
 </head>
 <body>
@@ -71,8 +82,9 @@
     <div class="grid" id="dex"></div>
   </div>
 
-  <div class="box" id="statbox" style="display:none">
-    <h2>▶ 전체 유저 TOP 3</h2>
+  <div class="box" id="statbox">
+    <h2>▶ 통계 기록</h2>
+    <div class="tabs"><button class="tb on" data-s="all">전체 유저</button><button class="tb" data-s="me">내 기록</button></div>
     <div class="top" id="top"></div>
   </div>
 </main>
@@ -138,10 +150,10 @@ const RATE = [["N",58],["R",28],["SR",11],["SSR",3]];
 const RNAME = {N:"★ NORMAL",R:"★★ RARE",SR:"★★★ SUPER RARE",SSR:"★★★★ LEGEND"};
 
 /* ── 상태 ── */
-let coin = 5, owned = {};
-try { const s = JSON.parse(localStorage.getItem("workout-gacha.v1")||"null"); if (s) { coin = s.coin; owned = s.owned; } } catch(e){}
+let coin = 5, owned = {}, hist = [];
+try { const s = JSON.parse(localStorage.getItem("workout-gacha.v1")||"null"); if (s) { coin = s.coin; owned = s.owned; hist = s.hist || []; } } catch(e){}
 const $ = id => document.getElementById(id);
-const save = () => { try { localStorage.setItem("workout-gacha.v1", JSON.stringify({coin,owned})); } catch(e){} };
+const save = () => { try { localStorage.setItem("workout-gacha.v1", JSON.stringify({coin,owned,hist})); } catch(e){} };
 
 function pick() {
   let x = Math.random()*100, tier = "N";
@@ -160,7 +172,7 @@ function ui() {
     d.insertAdjacentHTML("beforeend", got ? `${i.n}<small>×${owned[i.id]}</small>` : "???");
     dex.appendChild(d);
   });
-  save();
+  save(); renderStats();
 }
 /* ── 뽑기 기계 ── */
 const CAPCOL = ["#e63946","#3a86ff","#ffd23f","#70e000","#ff70a6","#c77dff"];
@@ -212,7 +224,7 @@ function open(col) {
   prizeShow("capsule", {r:col});
   $("nm").textContent = "캡슐이 나왔다!";
   setTimeout(() => {
-    const it = pick(); owned[it.id] = (owned[it.id]||0)+1;
+    const it = pick(); owned[it.id] = (owned[it.id]||0)+1; hist.unshift({id:it.id, t:Date.now()}); hist.length = Math.min(hist.length, 30);
     const p = $("prize"); void p.offsetWidth; p.classList.add("flash"); prizeShow(it.s, it.o);
     $("rar").textContent = RNAME[it.r]; $("rar").className = "rar " + it.r;
     $("nm").textContent = it.n; $("ds").textContent = it.d;
@@ -229,16 +241,46 @@ function record(it) {
   fetch(SUPABASE_URL+"/rest/v1/pulls", { method:"POST", headers:{...H, Prefer:"return=minimal"},
     body:JSON.stringify({item:it.id, rarity:it.r}) }).then(stats).catch(()=>{});
 }
+let globalRows = null, statTab = "all";
+const bar = (label, n, max, cls) => `<div class="bar"><span>${label}</span><i><b class="${cls||""}" style="width:${n && max ? Math.max(4, n/max*100) : 0}%"></b></i><em>${n}</em></div>`;
+const hhmm = ts => { const d = new Date(ts), z = v => String(v).padStart(2,"0"); return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+function renderStats() {
+  const el = $("top"); if (!el) return;
+  if (statTab === "all") {
+    if (!hasDB) { el.innerHTML = "<i>Supabase를 연결하면 전체 유저 통계가 보여요</i>"; return; }
+    if (globalRows === null) { el.innerHTML = "<i>불러오는 중…</i>"; return; }
+    if (!globalRows.length) { el.innerHTML = "<i>아직 기록이 없어요. 첫 뽑기를 해 보세요!</i>"; return; }
+    const cnt = {}; globalRows.forEach(r => cnt[r.item] = +r.cnt);
+    const total = Object.values(cnt).reduce((a,b) => a+b, 0), max = Math.max(...Object.values(cnt));
+    const rs = ["N","R","SR","SSR"].map(r => {
+      const n = ITEMS.filter(i => i.r === r).reduce((s,i) => s + (cnt[i.id]||0), 0);
+      return `<span class="${r}">${r} ${Math.round(n/total*100)}%</span>`;
+    }).join(" · ");
+    el.innerHTML = `<div class="sum">총 뽑기 <b>${total}</b>회</div><div class="sum">${rs}</div>` +
+      ITEMS.slice().sort((a,b) => (cnt[b.id]||0) - (cnt[a.id]||0)).map(i => bar(i.n, cnt[i.id]||0, max, i.r)).join("");
+  } else {
+    const total = Object.values(owned).reduce((a,b) => a+b, 0);
+    if (!total) { el.innerHTML = "<i>아직 뽑은 기록이 없어요</i>"; return; }
+    const got = ITEMS.filter(i => owned[i.id]), max = Math.max(...got.map(i => owned[i.id]));
+    el.innerHTML = `<div class="sum">내 뽑기 <b>${total}</b>회 · 도감 <b>${got.length}/${ITEMS.length}</b></div>` +
+      got.sort((a,b) => owned[b.id] - owned[a.id]).map(i => bar(i.n, owned[i.id], max, i.r)).join("") +
+      `<div class="sum" style="margin-top:10px">최근 뽑기</div>` +
+      hist.slice(0, 8).map(h => { const it = ITEMS.find(i => i.id === h.id) || {n:h.id, r:"N"};
+        return `<div class="rec"><span class="${it.r}">${it.r}</span> ${it.n} <i>${hhmm(h.t)}</i></div>`; }).join("");
+  }
+}
 function stats() {
+  renderStats();
   if (!hasDB) return;
   fetch(SUPABASE_URL+"/rest/v1/rpc/pull_stats", { method:"POST", headers:H, body:"{}" })
-    .then(r => r.json()).then(rows => {
-      if (!Array.isArray(rows) || !rows.length) return;
-      const name = id => (ITEMS.find(i=>i.id===id)||{n:id}).n;
-      $("top").innerHTML = rows.slice(0,3).map((r,i)=>`${i+1}. ${name(r.item)} <i>${r.cnt}회</i>`).join("<br>");
-      $("statbox").style.display = "";
-    }).catch(()=>{});
+    .then(r => r.json()).then(rows => { if (Array.isArray(rows)) { globalRows = rows; renderStats(); } })
+    .catch(() => {});
 }
+document.querySelectorAll(".tb").forEach(b => b.onclick = () => {
+  statTab = b.dataset.s;
+  document.querySelectorAll(".tb").forEach(x => x.classList.toggle("on", x === b));
+  renderStats();
+});
 ui(); stats();
 /* ── 배경: 도트 고양이 타일 ── */
 (function () {
