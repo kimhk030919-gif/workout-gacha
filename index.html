@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 운동 뽑기 ▮ PIXEL GACHA</title>
+<meta name="claude:search" content="A pixel-art 2D gacha game where each pull picks a workout to do today, such as running, swimming, weights, boxing or MMA. Press the button to open a capsule, collect items in a dex by rarity N, R, SR and SSR. Retro 8-bit look with chunky borders. Also called a capsule toy machine or workout randomizer.">
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#ffc9de; --panel:#fff3f8; --line:#5a2a45; --txt:#5a2a45; --dim:#b0668a; --y:#ffd23f; --inner:#ffe2ee; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--txt);
+    font-family:"DungGeunMo","Galmuri11","Courier New","Malgun Gothic",monospace; font-weight:700;
+    display:flex; justify-content:center; padding:16px 14px 40px;
+    background-size:144px 144px; }
+  html { image-rendering:pixelated; }
+  main { width:100%; max-width:440px; text-align:center; }
+  h1 { font-size:1.35rem; margin:4px 0 8px; padding:8px 6px; letter-spacing:1px; background:var(--panel); border:4px solid var(--line); box-shadow:4px 4px 0 var(--line); }
+  .sub { color:var(--line); font-size:.8rem; margin-bottom:12px; background:var(--panel); display:inline-block; padding:3px 10px; border:3px solid var(--line); }
+  .box { background:var(--panel); border:4px solid var(--line); box-shadow:inset -4px -4px 0 rgba(0,0,0,.35), inset 4px 4px 0 rgba(255,255,255,.08), 6px 6px 0 #000; padding:16px; margin-bottom:18px; }
+  .coins { display:inline-block; background:#fff; color:#e0407f; padding:6px 14px; border:3px solid var(--line); margin-bottom:12px; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; margin:0 auto; }
+  #stage { width:192px; height:256px; margin:0 auto 4px; }
+  #stage canvas { width:192px; height:256px; }
+  #prize { width:128px; height:108px; margin:6px auto; background:var(--inner); border:4px solid #000; display:flex; align-items:center; justify-content:center; }
+  #prize canvas { width:96px; height:96px; }
+  .ph { font-size:2rem; color:var(--dim); }
+  
+  @keyframes shake { 0%{transform:translate(-5px,0) rotate(-6deg)} 100%{transform:translate(5px,0) rotate(6deg)} }
+  .flash { animation:flash .5s steps(4); }
+  @keyframes flash { 0%,50%{background:#fff} 100%{background:var(--inner)} }
+  .rar { font-size:1rem; min-height:1.4rem; }
+  .N{color:#8a93a3}.R{color:#1d8fc0}.SR{color:#9b4dca}.SSR{color:#d98f00}
+  .nm { font-size:1.6rem; min-height:2.2rem; margin:4px 0; text-shadow:2px 2px 0 #000; }
+  .ds { color:var(--dim); font-size:.85rem; min-height:2.4rem; }
+  .row { display:flex; gap:10px; margin-top:12px; }
+  button { flex:1; font:inherit; font-size:1rem; color:#000; background:var(--y); border:4px solid #000; padding:14px 4px; cursor:pointer;
+    box-shadow:inset -4px -4px 0 rgba(0,0,0,.25), inset 4px 4px 0 rgba(255,255,255,.5), 4px 4px 0 #000; }
+  button:active { transform:translate(4px,4px); box-shadow:inset -4px -4px 0 rgba(0,0,0,.25), inset 4px 4px 0 rgba(255,255,255,.5); }
+  button:disabled { filter:grayscale(1) brightness(.6); }
+  button.g { background:#4cc9f0; flex:0 0 auto; padding:10px 14px; font-size:.85rem; }
+  h2 { font-size:.95rem; text-align:left; margin:0 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .it { background:var(--inner); border:3px solid #000; padding:6px 2px; font-size:.62rem; min-height:78px; }
+  .it canvas { width:36px; height:36px; margin:0 auto 4px; }
+  .it.off canvas { filter:brightness(0) opacity(.35); }
+  .it.off { color:#444; }
+  .it small { display:block; }
+  .top { text-align:left; font-size:.85rem; line-height:1.7; }
+  .top i { color:var(--dim); font-style:normal; }
+</style>
+</head>
+<body>
+<main>
+  <h1>▮ 오늘의 운동 뽑기 ▮</h1>
+  <div class="sub">오늘 뭐 하지? 운명에 맡겨 보자!</div>
+
+  <div class="box">
+    <div class="coins">● COIN <span id="coin">5</span></div>
+    <div id="stage"></div>
+    <div id="prize"></div>
+    <div class="rar" id="rar"></div>
+    <div class="nm" id="nm">PUSH START</div>
+    <div class="ds" id="ds">버튼을 눌러 오늘의 운동을 뽑아요</div>
+    <div class="row"><button id="pull">🔄 손잡이 돌리기 (1●)</button></div>
+    <div class="row" style="justify-content:center"><button class="g" id="ad">● +3 충전</button></div>
+  </div>
+
+  <div class="box">
+    <h2>▶ 운동 도감 <span id="cnt"></span></h2>
+    <div class="grid" id="dex"></div>
+  </div>
+
+  <div class="box" id="statbox" style="display:none">
+    <h2>▶ 전체 유저 TOP 3</h2>
+    <div class="top" id="top"></div>
+  </div>
+</main>
+
+<script>
+/* ── Supabase (선택): 값을 채우면 뽑기 기록/통계가 켜져요. 비우면 오프라인으로 동작. ── */
+const SUPABASE_URL = "";
+const SUPABASE_ANON_KEY = "";
+
+/* ── 도트 스프라이트 12x12 ── */
+const PAL = {k:"#10121f",w:"#ffffff",r:"#e63946",o:"#ff9f1c",y:"#ffd23f",g:"#aab4c0",d:"#5c6670",
+             b:"#3a86ff",c:"#4cc9f0",l:"#70e000",p:"#ff70a6",s:"#ffcba4",n:"#8d5524"};
+const SPR = {
+  shoe:[
+"............","..kkkk......","..kwwk......","..kwrk......","..kwrkkk....","..kwrrrkk...",
+".kwwwrrrrkk.",".kwwwwwrrrrk",".kwwwwwwwwwk","kkkkkkkkkkkk","kddddddddddk",".kkkkkkkkkk."],
+  dumbbell:[
+"............","............",".kk......kk.","kddk....kddk","kdggkkkkggdk","kdggddddggdk",
+"kdggkkkkggdk","kddk....kddk",".kk......kk.","............","............","............"],
+  glove:[
+"............","...kkkkkk...","..krrrrrrk..",".krrwrrrrrk.",".krwrrrrrrk.",".krrrrrrrrk.",
+".krrrrrrrrk.","..kkrrrrkk..","..kwwwwwwk..","..kwwwwwwk..","..kbbbbbbk..","..kkkkkkkk.."],
+  mountain:[
+"............",".....kk.....","....kwwk....","...kwwwwk...","..kwwggwwk..",".kwggggggwk.",
+"kggggggggggk","kggddggggddk","kkkkkkkkkkkk","............","............","............"],
+  wave:[
+"............","............","............","..kkk...kkk.",".kcwckkkcwck","kcccccccccck",
+"kbbbbbbbbbbk","kkkkkkkkkkkk",".kkk...kkk..","kcwckkkcwckk","kcccccccccck","kkkkkkkkkkkk"],
+  ball:[
+"...kkkkkk...",".kkwwwwwwkk.",".kwwwkkwwwk.","kwwwkkkkwwwk","kwkkkkkkkkwk","kwwkkkkkkwwk",
+"kwwwwkkwwwwk","kwkwwwwwwkwk",".kkkwwwwkkk.","..kwkkkkwk..","...kkkkkk...","............"],
+  heart:[
+"............",".kkkk..kkkk.","kppppkkppppk","kpwppppppppk","kppppppppppk",".kppppppppk.",
+"..kppppppk..","...kppppk...","....kppk....",".....kk.....","............","............"],
+  cat:[
+"............",".kk......kk.","kwwk....kwwk","kwwwkkkkwwwk","kwwwwwwwwwwk","kwkkwwwwkkwk",
+"kwwwwwwwwwwk","kwpwwkkwwpwk",".kwwwwwwwwk.","..kkkkkkkk..","...kppkppk..","....kkkk...."],
+  capsule:[
+"............","....kkkk....","..kkrrrrkk..",".krrwrrrrrk.",".krwrrrrrrk.","kkkkkkkkkkkk",
+"kwwwwwwwwwwk","kwwwwwwwwwgk",".kwwwwwwwgk.","..kkwwwwkk..","....kkkk....","............"]
+};
+function sprite(name, over, px) {
+  const c = document.createElement("canvas"); c.width = c.height = 12;
+  const x = c.getContext("2d"), pal = Object.assign({}, PAL, over||{});
+  SPR[name].forEach((row,y)=>[...row].forEach((ch,i)=>{ if (ch!=="."){ x.fillStyle=pal[ch]; x.fillRect(i,y,1,1);} }));
+  return c;
+}
+
+/* ── 운동 목록 ── */
+const ITEMS = [
+ {id:"walk",   r:"N",  n:"산책 30분",     s:"shoe",     o:{r:"#3a86ff"}, d:"가볍게 동네 한 바퀴! 햇빛도 쬐고 와요."},
+ {id:"stretch",r:"N",  n:"스트레칭 10분", s:"heart",    d:"몸을 쭉쭉~ 뻣뻣한 어깨부터 풀어요."},
+ {id:"plank",  r:"N",  n:"플랭크 1분",    s:"dumbbell", o:{g:"#70e000",d:"#2d6a4f"}, d:"1분만 버티자. 코어가 단단해져요."},
+ {id:"run",    r:"R",  n:"런닝 5km",      s:"shoe",     d:"신발 끈 묶고 5km! 달리고 나면 개운해요."},
+ {id:"swim",   r:"R",  n:"수영 30분",     s:"wave",     d:"풍덩! 관절에 부담 없는 전신 운동."},
+ {id:"soccer", r:"R",  n:"풋살 · 축구",   s:"ball",     d:"친구를 불러 모아 한 판 뛰어요."},
+ {id:"weight", r:"SR", n:"웨이트 1시간",  s:"dumbbell", d:"오늘은 근육 데이! 가슴 · 등 · 하체 중 골라요."},
+ {id:"hike",   r:"SR", n:"등산",          s:"mountain", d:"정상에서 먹는 김밥이 최고예요."},
+ {id:"boxing", r:"SSR",n:"복싱 스파링",   s:"glove",    d:"잽 · 잽 · 원투! 샌드백을 두들겨요."},
+ {id:"mma",    r:"SSR",n:"격투기 · MMA",  s:"glove",    o:{r:"#3a86ff",b:"#ffd23f"}, d:"주짓수 · 킥복싱 · 레슬링, 오늘의 전사!"}
+];
+const RATE = [["N",58],["R",28],["SR",11],["SSR",3]];
+const RNAME = {N:"★ NORMAL",R:"★★ RARE",SR:"★★★ SUPER RARE",SSR:"★★★★ LEGEND"};
+
+/* ── 상태 ── */
+let coin = 5, owned = {};
+try { const s = JSON.parse(localStorage.getItem("workout-gacha.v1")||"null"); if (s) { coin = s.coin; owned = s.owned; } } catch(e){}
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem("workout-gacha.v1", JSON.stringify({coin,owned})); } catch(e){} };
+
+function pick() {
+  let x = Math.random()*100, tier = "N";
+  for (const [r,w] of RATE) { if (x < w) { tier = r; break; } x -= w; }
+  const pool = ITEMS.filter(i => i.r === tier);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+function ui() {
+  $("coin").textContent = coin; $("pull").disabled = coin < 1;
+  $("cnt").textContent = `(${ITEMS.filter(i=>owned[i.id]).length}/${ITEMS.length})`;
+  const dex = $("dex"); dex.innerHTML = "";
+  ITEMS.forEach(i => {
+    const d = document.createElement("div"), got = owned[i.id];
+    d.className = "it " + (got ? i.r : "off");
+    d.appendChild(sprite(i.s, i.o));
+    d.insertAdjacentHTML("beforeend", got ? `${i.n}<small>×${owned[i.id]}</small>` : "???");
+    dex.appendChild(d);
+  });
+  save();
+}
+/* ── 뽑기 기계 ── */
+const CAPCOL = ["#e63946","#3a86ff","#ffd23f","#70e000","#ff70a6","#c77dff"];
+const M = document.createElement("canvas"); M.width = 48; M.height = 64;
+const mx = M.getContext("2d");
+const R = (c,x,y,w,h) => { mx.fillStyle = c; mx.fillRect(Math.round(x),Math.round(y),w,h); };
+const bag = Array.from({length:15}, (_,i) => ({x:8+Math.random()*27, y:12+Math.random()*15, c:CAPCOL[i%6]}));
+function machine(jit, knob, cap) {
+  mx.clearRect(0,0,48,64);
+  R("#10121f",6,2,36,30); R("#10121f",4,5,40,24);
+  R("#cdeeff",7,3,34,28); R("#cdeeff",5,6,38,22);
+  bag.forEach(b => {
+    const j = () => jit ? Math.round(Math.random()*2-1) : 0;
+    const x = b.x + j(), y = b.y + j();
+    R("#10121f",x-1,y-1,8,8); R(b.c,x,y,6,3); R("#fff",x,y+3,6,3);
+  });
+  R("#fff",9,6,2,9); R("#fff",9,17,2,2);
+  R("#10121f",2,30,44,31); R("#ffd23f",3,30,42,3);
+  R("#e63946",4,33,40,26); R("#ff7b86",4,33,40,2); R("#b02a37",4,56,40,3);
+  R("#10121f",11,35,26,14); R("#fff3f8",12,36,24,12);
+  R("#10121f",17,36,14,12); R("#ffd23f",18,37,12,10);
+  for (let t=-5; t<=5; t++) R("#10121f", 23+Math.cos(knob)*t, 41+Math.sin(knob)*t, 2, 2);
+  R("#10121f",33,37,3,9); R("#8a93a3",34,38,1,7);
+  R("#10121f",11,50,26,10); R("#0b0d17",13,52,22,7); R("#8a93a3",13,51,22,1);
+  R("#10121f",5,60,10,3); R("#10121f",33,60,10,3);
+  if (cap) { R("#10121f",cap.x-1,cap.y-1,8,8); R(cap.c,cap.x,cap.y,6,3); R("#fff",cap.x,cap.y+3,6,3); }
+}
+$("stage").appendChild(M); machine(false, 0.4, null);
+const HOLD = '<span class="ph">?</span>';
+$("prize").innerHTML = HOLD;
+function prizeShow(name, over) { const p = $("prize"); p.innerHTML = ""; p.appendChild(sprite(name, over)); }
+
+let busy = false;
+$("pull").onclick = () => {
+  if (busy || coin < 1) return;
+  busy = true; coin--; ui(); $("pull").disabled = true;
+  $("prize").classList.remove("flash"); $("prize").innerHTML = HOLD;
+  $("rar").textContent = ""; $("nm").textContent = "………"; $("ds").textContent = "";
+  const col = CAPCOL[Math.floor(Math.random()*CAPCOL.length)];
+  let f = 0, knob = 0.4;
+  const iv = setInterval(() => {
+    f++;
+    if (f <= 14) { knob += 0.7; machine(true, knob, null); }
+    else if (f <= 22) machine(false, knob, {x:21, y:24 + (f-14)*3.6, c:col});
+    else { clearInterval(iv); machine(false, knob, {x:21, y:53, c:col}); open(col); }
+  }, 80);
+};
+function open(col) {
+  prizeShow("capsule", {r:col});
+  $("nm").textContent = "캡슐이 나왔다!";
+  setTimeout(() => {
+    const it = pick(); owned[it.id] = (owned[it.id]||0)+1;
+    const p = $("prize"); void p.offsetWidth; p.classList.add("flash"); prizeShow(it.s, it.o);
+    $("rar").textContent = RNAME[it.r]; $("rar").className = "rar " + it.r;
+    $("nm").textContent = it.n; $("ds").textContent = it.d;
+    machine(false, 0.4, null); busy = false; ui(); record(it);
+  }, 700);
+}
+$("ad").onclick = () => { coin += 3; ui(); };
+
+/* ── Supabase 연동 (설정된 경우에만) ── */
+const hasDB = SUPABASE_URL && SUPABASE_ANON_KEY;
+const H = { apikey:SUPABASE_ANON_KEY, Authorization:"Bearer "+SUPABASE_ANON_KEY, "Content-Type":"application/json" };
+function record(it) {
+  if (!hasDB) return;
+  fetch(SUPABASE_URL+"/rest/v1/pulls", { method:"POST", headers:{...H, Prefer:"return=minimal"},
+    body:JSON.stringify({item:it.id, rarity:it.r}) }).then(stats).catch(()=>{});
+}
+function stats() {
+  if (!hasDB) return;
+  fetch(SUPABASE_URL+"/rest/v1/rpc/pull_stats", { method:"POST", headers:H, body:"{}" })
+    .then(r => r.json()).then(rows => {
+      if (!Array.isArray(rows) || !rows.length) return;
+      const name = id => (ITEMS.find(i=>i.id===id)||{n:id}).n;
+      $("top").innerHTML = rows.slice(0,3).map((r,i)=>`${i+1}. ${name(r.item)} <i>${r.cnt}회</i>`).join("<br>");
+      $("statbox").style.display = "";
+    }).catch(()=>{});
+}
+ui(); stats();
+/* ── 배경: 도트 고양이 타일 ── */
+(function () {
+  const t = document.createElement("canvas"); t.width = t.height = 36;
+  const x = t.getContext("2d");
+  x.fillStyle = "#ffc9de"; x.fillRect(0,0,36,36);
+  x.fillStyle = "#ffdcea";
+  for (const [a,b] of [[2,2],[14,30],[30,10],[24,24]]) x.fillRect(a,b,2,2);
+  x.drawImage(sprite("cat"), 3, 3);
+  x.drawImage(sprite("heart"), 22, 21, 8, 8);
+  document.body.style.backgroundImage = "url(" + t.toDataURL() + ")";
+})();</script>
+</body>
+</html>
