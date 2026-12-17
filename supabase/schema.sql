@@ -8,6 +8,10 @@ create table if not exists public.pulls (
 
 alter table public.pulls enable row level security;
 
+-- anon 역할에 추가(insert) 권한만 부여 (RLS 정책과 함께 필요)
+grant usage on schema public to anon;
+grant insert on public.pulls to anon;
+
 -- 누구나 기록 추가만 가능 (읽기는 아래 집계 함수로만)
 drop policy if exists "anon can insert pulls" on public.pulls;
 create policy "anon can insert pulls" on public.pulls
